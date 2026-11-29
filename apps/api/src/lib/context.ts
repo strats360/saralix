@@ -8,6 +8,7 @@ import { CloudflareMailer, ConsoleMailer, ResendMailer, SkipDemoMailer, Unconfig
 import { ApiError, forbidden, unauthorized } from "./errors";
 import { featuresFor } from "../services/flags";
 import { activeAccess, OPEN_STATUSES } from "../services/support";
+import { INTERNAL_HEADER, internalSession } from "./internal";
 
 let devMailer: ConsoleMailer | null = null;
 /** Exposed for tests: the in-memory mailer used when no RESEND_API_KEY is set. */
@@ -49,6 +50,12 @@ export const services = createMiddleware<AppEnv>(async (c, next) => {
 
 /** Resolve the signed-in user (if any). */
 export const loadSession = createMiddleware<AppEnv>(async (c, next) => {
+  // an internal request on someone's behalf never falls back to cookies
+  const internal = c.req.header(INTERNAL_HEADER);
+  if (internal !== undefined) {
+    c.set("session", internalSession(internal));
+    return next();
+  }
   const res = await c.get("auth").api.getSession({ headers: c.req.raw.headers });
   if (res?.user) c.set("session", { userId: res.user.id, email: res.user.email, name: res.user.name, twoFactorEnabled: !!res.user.twoFactorEnabled });
   await next();

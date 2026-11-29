@@ -15,19 +15,20 @@ const ITEMS = [
   { to: "/settings/custom-fields", label: "Custom employee fields" },
   { to: "/settings/accounting", label: "Accounting" },
   { to: "/settings/integrations", label: "API & webhooks" },
+  { to: "/settings/ai-tools", label: "AI tools", perm: "users" as const, feature: "addon.work_tools" },
   { to: "/settings/access", label: "Admin users & access", perm: "users" as const },
   { to: "/settings/billing", label: "Billing & invoices", perm: "billing" as const },
   { to: "/settings/audit", label: "Audit log" },
 ];
 
 export default function SettingsLayout() {
-  const { can } = useSession();
+  const { can, has } = useSession();
   return (
     <>
       <PageHeader title="Settings" sub="Organization, policies and access" />
       <div className="grid items-start gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
         <nav className="card !gap-px !p-2.5 lg:sticky lg:top-[90px]" aria-label="Settings">
-          {ITEMS.filter((i) => !i.perm || can(i.perm)).map((i) => (
+          {ITEMS.filter((i) => (!i.perm || can(i.perm)) && (!("feature" in i) || has(i.feature as string))).map((i) => (
             <NavLink
               key={i.to}
               to={i.to}

@@ -11,6 +11,8 @@ import { essTravelRoutes, travelRoutes } from "./routes/travel";
 import { essLearningRoutes, learningRoutes } from "./routes/learning";
 import { essFormRoutes, formRoutes } from "./routes/workflows";
 import { essFaceRoutes, faceKioskRoutes, kioskPublicRoutes } from "./routes/face-kiosk";
+import { mcpRoutes } from "./routes/mcp";
+import { aiToolsAdminRoutes, myAiTokenRoutes } from "./routes/ai-tokens";
 import { essTimesheetRoutes, timesheetRoutes } from "./routes/timesheets";
 import { assetRoutes, essAssetRoutes } from "./routes/assets";
 import { careersRoutes, myInterviewRoutes, recruitmentRoutes } from "./routes/recruitment";
@@ -155,6 +157,8 @@ export function buildApp() {
   api.route("/public/attendance", devicePunchRoutes);
   api.route("/public/kiosk", kioskPublicRoutes);
   api.route("/v1", v1Routes);
+  // AI tools (MCP): its own token auth; tools call back into this app as the person
+  api.route("/mcp", mcpRoutes((req, env, ctx) => app.fetch(req, env, ctx)));
   api.route("/public/careers", careersRoutes);
   api.route("/public", publicRoutes);
 
@@ -201,6 +205,8 @@ export function buildApp() {
   t.use("/admin/forms/*", requireFeature("addon.workflows"));
   t.use("/ess/face/*", requireFeature("addon.face_kiosk"));
   t.use("/admin/face-kiosk/*", requireFeature("addon.face_kiosk"));
+  t.use("/ai-tokens/*", requireFeature("addon.work_tools"));
+  t.use("/admin/ai-tools/*", requireFeature("addon.work_tools"));
   t.use("/ess/helpdesk/*", requireFeature("module.helpdesk"));
   t.use("/admin/helpdesk/*", requireFeature("module.helpdesk"));
   t.use("/admin/attendance/timesheets/*", requireFeature("module.timesheets"));
@@ -236,6 +242,8 @@ export function buildApp() {
   t.route("/ess/learning", essLearningRoutes);
   t.route("/ess/forms", essFormRoutes);
   t.route("/ess/face", essFaceRoutes);
+  t.route("/ai-tokens", myAiTokenRoutes);
+  t.route("/admin/ai-tools", aiToolsAdminRoutes);
   t.route("/ess/helpdesk", essHelpdeskRoutes);
   t.route("/ess", essRoutes);
   t.route("/ess", essExitRoutes);

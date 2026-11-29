@@ -1,6 +1,7 @@
 import { setLocalDefaults } from "@hrms/shared";
 import type { Env } from "./env";
 import { buildApp } from "./app";
+import { INTERNAL_HEADER } from "./lib/internal";
 import { runScheduled } from "./services/jobs";
 import { runHourly } from "./services/announcements";
 import { runLearningReminders } from "./routes/learning";
@@ -12,7 +13,15 @@ const HOURLY = "0 * * * *";
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext) {
     const url = new URL(req.url);
-    if (url.pathname.startsWith("/api/")) return app.fetch(req, env, ctx);
+    if (url.pathname.startsWith("/api/")) {
+      // the internal-call header is only ever set inside the Worker; drop any from outside
+      if (req.headers.has(INTERNAL_HEADER)) {
+        const headers = new Headers(req.headers);
+        headers.delete(INTERNAL_HEADER);
+        req = new Request(req, { headers });
+      }
+      return app.fetch(req, env, ctx);
+    }
     // Everything else is the single-page app (Workers static assets, SPA fallback).
     if (env.ASSETS) return env.ASSETS.fetch(req);
     return new Response("Not found", { status: 404 });

@@ -28,6 +28,7 @@ export * from "./travel";
 export * from "./learning";
 export * from "./workflows";
 export * from "./face";
+export * from "./ai-tokens";
 export * from "./helpdesk";
 export * from "./contractors";
 export * from "./fbp";

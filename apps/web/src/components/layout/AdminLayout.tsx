@@ -57,7 +57,8 @@ export function crumbFor(path: string, groups: NavGroup[]) {
   if (base?.to === "/recruitment" && rest[0]) return `${t("Recruitment")} / ${t(rest[0] === "jobs" ? "Job" : rest[1] ? "Candidate" : "Candidates")}`;
   const first = rest[0];
   const sub = first === "reviews" && base?.to === "/performance" ? "Review" : first && !/^[0-9a-f-]{36}$/.test(first) ? first.replace(/-/g, " ") : first ? (ID_LABEL[base?.to ?? ""] ?? "Details") : "";
-  return base ? t(base.label) + (sub ? " / " + t(sub.charAt(0).toUpperCase() + sub.slice(1)) : "") : "";
+  const SEGMENT_LABEL: Record<string, string> = { "ai tools": "AI tools", "face kiosk": "Face kiosk" };
+  return base ? t(base.label) + (sub ? " / " + t(SEGMENT_LABEL[sub] ?? sub.charAt(0).toUpperCase() + sub.slice(1)) : "") : "";
 }
 
 export function AdminLayout() {

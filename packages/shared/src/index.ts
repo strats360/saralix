@@ -40,6 +40,7 @@ export * from "./travel";
 export * from "./learning";
 export * from "./workflows";
 export * from "./face";
+export * from "./mcp";
 export * from "./helpdesk";
 export * from "./countries";
 export * from "./formula";

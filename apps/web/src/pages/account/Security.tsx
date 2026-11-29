@@ -18,6 +18,7 @@ import { Notice } from "@/components/ui/page";
 import { Tag } from "@/components/ui/tag";
 import { MyNotificationsCard } from "@/components/account/Notifications";
 import { MyDataCard } from "@/components/account/MyData";
+import { MyAiToolsCard } from "@/components/account/AiTools";
 
 /** Sign-in and security for the signed-in person: two-factor, password, devices. */
 export default function Security() {
@@ -63,6 +64,7 @@ export default function Security() {
         ) : null}
         <TwoFactorCard on={on} required={required} />
         {needsTwoFactor ? null : <MyNotificationsCard />}
+        {needsTwoFactor ? null : <MyAiToolsCard />}
         <PasswordCard />
         <SessionsCard />
         {needsTwoFactor ? null : <MyPrivacyCard />}

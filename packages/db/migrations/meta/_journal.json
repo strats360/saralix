@@ -456,6 +456,13 @@
       "when": 1795867489474,
       "tag": "0064_kiosk_blink",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1795943156300,
+      "tag": "0065_ai_tokens",
+      "breakpoints": true
     }
   ]
 }

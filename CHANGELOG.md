@@ -6,7 +6,9 @@ Versions follow [semantic versioning](https://semver.org): **major** for changes
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- Saralix for AI tools (MCP), part of the Sign in and work tools add-on. People connect Claude or another AI assistant to Saralix with a personal token from Sign-in and security → AI tools. The assistant works as them, with their permissions: it can check their leave, attendance, holidays and payslips, and, for managers and HR, leave waiting for approval, who's on leave, today's attendance, employee search and headcount. With actions allowed, it can apply for, cancel and approve leave, one request at a time. Admins switch AI tools on or off for the company under Settings → AI tools, choose whether actions and pay amounts are allowed, and see and revoke every token. Tokens expire (7, 30 or 90 days), are rate limited, return only work details (never bank, ID or personal contact details), and every call is in the audit log. See docs/MCP.md.
 
 ### Planned
 
