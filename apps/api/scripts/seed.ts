@@ -45,6 +45,7 @@ import {
 } from "@hrms/db";
 import { DEMO_EMAIL_DOMAIN, randomToken, countLeaveDays, dateRange, encryptField, evaluateAttendance, sha256Hex, todayLocal, weekday, DEFAULT_SHIFT } from "@hrms/shared";
 import { upsertLogin } from "../src/services/users";
+import { demoPayrollMonths } from "./seed-months";
 import { provisionTenant } from "../src/services/provisioning";
 import { defaultEntity, syncDefaultEntity } from "../src/services/entities";
 import { applyUsage, ensureBalances } from "../src/services/leave";
@@ -594,9 +595,8 @@ async function seedPayroll(tid: string) {
   const [krupa] = await db.select({ id: user.id }).from(user).where(eq(user.email, `krupa.joshi@${DOMAIN}`));
   const [kunal] = await db.select({ id: user.id }).from(user).where(eq(user.email, `kunal.shah@${DOMAIN}`));
   const [ty, tm] = today.split("-").map(Number) as [number, number];
-  const fyStartYear = tm >= 4 ? ty : ty - 1;
-  const months: string[] = [];
-  for (let d = new Date(Date.UTC(fyStartYear, 3, 1)); d < new Date(Date.UTC(ty, tm - 1, 1)); d.setUTCMonth(d.getUTCMonth() + 1)) months.push(d.toISOString().slice(0, 7));
+  // at least six months of history, reaching into last financial year early in the year
+  const months = demoPayrollMonths(today);
   const entityId = (await defaultEntity(db, tid)).id;
   const attendanceFrom = (tm === 1 ? `${ty - 1}-12` : `${ty}-${String(tm - 1).padStart(2, "0")}`);
   for (const month of months) {
