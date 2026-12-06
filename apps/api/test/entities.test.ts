@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
+import { todayLocal } from "@hrms/shared";
 import { Client, env, login } from "./helpers";
+/** A date n days from today. */
+const fromToday = (n: number) => new Date(Date.parse(`${todayLocal()}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 const sql = postgres(env.DATABASE_URL!, { max: 1, onnotice: () => {} });
 let kunal: Client, hardik: Client;
@@ -57,9 +60,9 @@ describe("legal entities", () => {
 
   it("puts employees in an entity and protects entities that are in use", async () => {
     // an entity that isn't this company's
-    const bad = await kunal.post("/admin/employees", { firstName: "Asha", workEmail: "asha.entity@strats360.com", dateOfJoining: "2026-12-01", entityId: crypto.randomUUID(), sendInvite: false });
+    const bad = await kunal.post("/admin/employees", { firstName: "Asha", workEmail: "asha.entity@strats360.com", dateOfJoining: fromToday(7), entityId: crypto.randomUUID(), sendInvite: false });
     expect(bad.status).toBe(400);
-    const r = await kunal.post("/admin/employees", { firstName: "Asha", workEmail: "asha.entity@strats360.com", dateOfJoining: "2026-12-01", entityId: secondId, sendInvite: false });
+    const r = await kunal.post("/admin/employees", { firstName: "Asha", workEmail: "asha.entity@strats360.com", dateOfJoining: fromToday(7), entityId: secondId, sendInvite: false });
     expect(r.status).toBe(201);
     empId = r.body.id;
     expect((await kunal.get(`/admin/employees/${empId}`)).body.entity).toMatchObject({ id: secondId, code: "E02" });

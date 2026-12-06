@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
+import { todayLocal } from "@hrms/shared";
 import { Client, env, login } from "./helpers";
+/** A date n days from today. */
+const fromToday = (n: number) => new Date(Date.parse(`${todayLocal()}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 const sql = postgres(env.DATABASE_URL!, { max: 1, onnotice: () => {} });
 let kunal: Client;
@@ -18,9 +21,9 @@ afterAll(async () => {
 
 describe("contract labour", () => {
   it("tracks a labour contractor's workers and monthly checks", async () => {
-    expect((await kunal.req("PUT", `/admin/compliance/contract-labour/contractors/${kid}`, { suppliesLabour: true, workNature: "Housekeeping", contractFrom: "2026-04-01", contractTo: "2027-03-31" })).status).toBe(200);
-    expect((await kunal.post(`/admin/compliance/contract-labour/contractors/${kid}/workers`, { name: "Ramesh", gender: "male", joinedOn: "2026-04-01", dailyWage: 650, aadhaarLast4: "12345" })).status).toBe(422);
-    for (const n of ["Ramesh Patel", "Sunita Rathod"]) expect((await kunal.post(`/admin/compliance/contract-labour/contractors/${kid}/workers`, { name: n, gender: n.startsWith("S") ? "female" : "male", joinedOn: "2026-04-01", dailyWage: 650 })).status).toBe(201);
+    expect((await kunal.req("PUT", `/admin/compliance/contract-labour/contractors/${kid}`, { suppliesLabour: true, workNature: "Housekeeping", contractFrom: fromToday(-240), contractTo: fromToday(120) })).status).toBe(200);
+    expect((await kunal.post(`/admin/compliance/contract-labour/contractors/${kid}/workers`, { name: "Ramesh", gender: "male", joinedOn: fromToday(-240), dailyWage: 650, aadhaarLast4: "12345" })).status).toBe(422);
+    for (const n of ["Ramesh Patel", "Sunita Rathod"]) expect((await kunal.post(`/admin/compliance/contract-labour/contractors/${kid}/workers`, { name: n, gender: n.startsWith("S") ? "female" : "male", joinedOn: fromToday(-240), dailyWage: 650 })).status).toBe(201);
     const before = (await kunal.get("/admin/compliance/contract-labour")).body;
     const row = before.rows.find((r: any) => r.contractorId === kid);
     expect(row.workers).toBe(2);

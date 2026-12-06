@@ -2,7 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createServer, type Server } from "node:http";
 import postgres from "postgres";
 import { buildApp } from "../src/app";
+import { todayLocal } from "@hrms/shared";
 import { Client, env, login, mailer } from "./helpers";
+/** A date n days from today. */
+const fromToday = (n: number) => new Date(Date.parse(`${todayLocal()}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 const sql = postgres(env.DATABASE_URL!, { max: 1, onnotice: () => {} });
 const app = buildApp();
@@ -54,14 +57,14 @@ describe("Zapier", () => {
     expect(samples.body.length).toBeGreaterThan(0);
     expect(samples.body[0]).toHaveProperty("employeeCode");
 
-    expect((await v1("POST", "/employees", readOnly, { firstName: "Zap", workEmail: EMAIL, dateOfJoining: "2026-12-01" })).status).toBe(403);
-    expect((await v1("POST", "/employees", key, { firstName: "Zap", workEmail: EMAIL, dateOfJoining: "2026-12-01", department: "Underwater basket weaving" })).status).toBe(400);
+    expect((await v1("POST", "/employees", readOnly, { firstName: "Zap", workEmail: EMAIL, dateOfJoining: fromToday(7) })).status).toBe(403);
+    expect((await v1("POST", "/employees", key, { firstName: "Zap", workEmail: EMAIL, dateOfJoining: fromToday(7), department: "Underwater basket weaving" })).status).toBe(400);
     const before = mailer.sent.length;
-    const r = await v1("POST", "/employees", key, { firstName: "Zap", lastName: "Joiner", workEmail: EMAIL, dateOfJoining: "2026-12-01", department: "engineering", designation: "Software Engineer" });
+    const r = await v1("POST", "/employees", key, { firstName: "Zap", lastName: "Joiner", workEmail: EMAIL, dateOfJoining: fromToday(7), department: "engineering", designation: "Software Engineer" });
     expect(r.status).toBe(201);
     expect(r.body).toMatchObject({ fullName: "Zap Joiner", status: "onboarding", invited: true });
     expect(mailer.sent.slice(before).some((m) => m.to === EMAIL)).toBe(true);
-    expect((await v1("POST", "/employees", key, { firstName: "Zap", workEmail: EMAIL, dateOfJoining: "2026-12-01" })).status).toBe(409);
+    expect((await v1("POST", "/employees", key, { firstName: "Zap", workEmail: EMAIL, dateOfJoining: fromToday(7) })).status).toBe(409);
     expect(received.some((p) => JSON.stringify(p).includes("Zap Joiner"))).toBe(true);
     const [row] = await sql`select d.name as dept from employees e left join departments d on d.id = e.department_id where e.work_email = ${EMAIL}`;
     expect(row!.dept).toBe("Engineering");

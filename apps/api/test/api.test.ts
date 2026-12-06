@@ -1,6 +1,8 @@
 import { describe, expect, it, beforeAll } from "vitest";
 import { Client, lastEmailTo, login, signUpCompany } from "./helpers";
 import { todayLocal } from "@hrms/shared";
+/** A date n days from today. */
+const fromToday = (n: number) => new Date(Date.parse(`${todayLocal()}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 let hr: Client, kunal: Client, priya: Client, hardik: Client, platform: Client;
 
@@ -89,11 +91,11 @@ describe("employees", () => {
     expect(after.esiApplicable).toBe(before.esiApplicable);
   });
   it("validates PAN and IFSC", async () => {
-    const r = await hr.post("/admin/employees", { firstName: "Test", workEmail: "t1@strats360.com", dateOfJoining: "2026-12-01", pan: "BAD", sendInvite: false });
+    const r = await hr.post("/admin/employees", { firstName: "Test", workEmail: "t1@strats360.com", dateOfJoining: fromToday(7), pan: "BAD", sendInvite: false });
     expect(r.status).toBe(422);
   });
   it("rejects duplicate work email", async () => {
-    const r = await hr.post("/admin/employees", { firstName: "Dup", workEmail: "priya.vaghela@strats360.com", dateOfJoining: "2026-12-01", sendInvite: false });
+    const r = await hr.post("/admin/employees", { firstName: "Dup", workEmail: "priya.vaghela@strats360.com", dateOfJoining: fromToday(7), sendInvite: false });
     expect(r.status).toBe(409);
   });
 });
@@ -105,7 +107,7 @@ describe("self-onboarding from email invite", () => {
       firstName: "Meet",
       lastName: "Thakkar",
       workEmail: "meet.thakkar@strats360.com",
-      dateOfJoining: "2026-12-07",
+      dateOfJoining: fromToday(7),
       departmentId: lookups.body.departments[0].id,
       annualCtc: 720000,
       sendInvite: true,

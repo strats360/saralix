@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
+import { todayLocal } from "@hrms/shared";
 import { Client, env, lastEmailTo, login, mailer } from "./helpers";
+/** A date n days from today. */
+const fromToday = (n: number) => new Date(Date.parse(`${todayLocal()}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const JOIN = fromToday(7);
 
 const sql = postgres(env.DATABASE_URL!, { max: 1, onnotice: () => {} });
 let nisha: Client, hardik: Client, amit: Client, priya: Client;
@@ -127,16 +131,16 @@ describe("Recruitment", () => {
   });
 
   it("makes an offer and hires into onboarding, closing the filled job", async () => {
-    expect((await nisha.post(`/admin/recruitment/applications/${appId}/hire`, { employeeCode: "STL-9001", workEmail: "riya.joshi@strats360.com", dateOfJoining: "2026-12-01" })).body.error.message).toMatch(/offer first/);
-    expect((await hardik.post(`/admin/recruitment/applications/${appId}/offer`, { offeredCtc: 540000, joiningDate: "2026-12-01" })).status).toBe(200);
-    expect((await hardik.post(`/admin/recruitment/applications/${appId}/hire`, { employeeCode: "STL-9001", workEmail: "riya.joshi@strats360.com", dateOfJoining: "2026-12-01" })).status).toBe(403);
-    expect((await nisha.post(`/admin/recruitment/applications/${appId}/hire`, { employeeCode: "STL-0042", workEmail: "riya.joshi@strats360.com", dateOfJoining: "2026-12-01" })).status).toBe(409);
-    const h = await nisha.post(`/admin/recruitment/applications/${appId}/hire`, { employeeCode: "STL-9001", workEmail: "riya.joshi@strats360.com", dateOfJoining: "2026-12-01", sendOnboardingInvite: true });
+    expect((await nisha.post(`/admin/recruitment/applications/${appId}/hire`, { employeeCode: "STL-9001", workEmail: "riya.joshi@strats360.com", dateOfJoining: JOIN })).body.error.message).toMatch(/offer first/);
+    expect((await hardik.post(`/admin/recruitment/applications/${appId}/offer`, { offeredCtc: 540000, joiningDate: JOIN })).status).toBe(200);
+    expect((await hardik.post(`/admin/recruitment/applications/${appId}/hire`, { employeeCode: "STL-9001", workEmail: "riya.joshi@strats360.com", dateOfJoining: JOIN })).status).toBe(403);
+    expect((await nisha.post(`/admin/recruitment/applications/${appId}/hire`, { employeeCode: "STL-0042", workEmail: "riya.joshi@strats360.com", dateOfJoining: JOIN })).status).toBe(409);
+    const h = await nisha.post(`/admin/recruitment/applications/${appId}/hire`, { employeeCode: "STL-9001", workEmail: "riya.joshi@strats360.com", dateOfJoining: JOIN, sendOnboardingInvite: true });
     expect(h.status).toBe(201);
     expect(h.body.jobClosed).toBe(true);
     hiredId = h.body.employeeId;
     const [e] = await sql`select full_name, status, annual_ctc, manager_id, personal_email, date_of_joining::text as doj from employees where id = ${hiredId}`;
-    expect(e).toMatchObject({ full_name: "Riya Joshi", status: "onboarding", manager_id: hardikId, personal_email: "riya.joshi@example.com", doj: "2026-12-01" });
+    expect(e).toMatchObject({ full_name: "Riya Joshi", status: "onboarding", manager_id: hardikId, personal_email: "riya.joshi@example.com", doj: JOIN });
     expect(Number(e!.annual_ctc)).toBe(540000);
     expect((await sql`select type from employee_documents where employee_id = ${hiredId}`).map((d) => d.type)).toEqual(["resume"]);
     expect(lastEmailTo("riya.joshi@example.com")!.subject).toMatch(/complete your joining details/);
