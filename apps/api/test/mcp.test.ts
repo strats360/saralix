@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
+import { todayLocal } from "@hrms/shared";
 import { Client, env, login } from "./helpers";
 import { buildApp } from "../src/app";
 
@@ -16,6 +17,12 @@ async function mcp(token: string | null, body: unknown, headers: Record<string, 
 }
 const call = (token: string, name: string, args: unknown = {}) => mcp(token, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }).then((r) => r.json.result);
 const toolNames = async (token: string) => ((await mcp(token, { jsonrpc: "2.0", id: 1, method: "tools/list" })).json.result.tools as { name: string }[]).map((t) => t.name).sort();
+/** A weekday about ten days ahead, in the current or next month. */
+const workday = (() => {
+  const d = new Date(Date.parse(`${todayLocal()}T00:00:00Z`) + 10 * 86_400_000);
+  while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+})();
 const setPolicy = (p: { enabled: boolean; allowWrite: boolean; allowPay: boolean }) => kunal.req("PUT", "/admin/ai-tools/policy", p);
 
 beforeAll(async () => {
@@ -111,7 +118,7 @@ describe("MCP server: what a token can see and do", () => {
   });
 
   it("applies and approves leave as the people themselves, through the normal approval chain", async () => {
-    const applied = await call(priyaWrite, "apply_leave", { leaveTypeId, from: "2026-12-16", to: "2026-12-16", reason: "MCP test" });
+    const applied = await call(priyaWrite, "apply_leave", { leaveTypeId, from: workday, to: workday, reason: "MCP test" });
     expect(applied.isError).toBeFalsy();
     const id = applied.structuredContent.id;
     const waiting = (await call(hardikWrite, "leave_to_approve")).structuredContent.items;

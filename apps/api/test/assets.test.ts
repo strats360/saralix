@@ -17,10 +17,13 @@ afterAll(async () => {
   await sql.end();
 });
 
+/** A warranty that ends in three weeks, whatever today is. */
+const soon = new Date(Date.parse(`${todayLocal()}T00:00:00Z`) + 21 * 86_400_000).toISOString().slice(0, 10);
+
 describe("Assets", () => {
   it("keeps a register with tags", async () => {
     expect((await hardik.get("/admin/assets")).status).toBe(403);
-    const r = await nisha.post("/admin/assets", { name: "Dell Latitude 5440", category: "laptop", serialNumber: "DL5440-77", purchaseDate: "2026-04-10", purchaseCost: 78500, warrantyUntil: "2026-11-30", condition: "new" });
+    const r = await nisha.post("/admin/assets", { name: "Dell Latitude 5440", category: "laptop", serialNumber: "DL5440-77", purchaseDate: "2026-04-10", purchaseCost: 78500, warrantyUntil: soon, condition: "new" });
     expect(r.status).toBe(201);
     expect(r.body.tag).toMatch(/^AST-\d{4}$/);
     laptopId = r.body.id;

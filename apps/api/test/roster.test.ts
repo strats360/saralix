@@ -11,7 +11,13 @@ let general = "";
 let night = "";
 const plus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 // a Monday comfortably after the locked payroll months in the test data
-const WEEK = "2026-12-07";
+/** A Monday in the month after next, so it's never in a month a payroll test has locked. */
+const WEEK = (() => {
+  const d = new Date(`${todayLocal().slice(0, 7)}-01T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + 2);
+  while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+})();
 
 beforeAll(async () => {
   [hardik, amit, priya] = await Promise.all(["hardik.mehta", "amit.dave", "priya.vaghela"].map((u) => login(`${u}@strats360.com`)));
