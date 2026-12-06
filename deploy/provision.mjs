@@ -88,6 +88,33 @@ async function cf(method, path, body) {
   return json.result;
 }
 
+/** Neon regions by ID, and the city each is in. */
+const NEON_PLACES = {
+  "aws-us-east-1": "N. Virginia, USA",
+  "aws-us-east-2": "Ohio, USA",
+  "aws-us-west-2": "Oregon, USA",
+  "aws-eu-central-1": "Frankfurt, Germany",
+  "aws-eu-west-2": "London, UK",
+  "aws-ap-south-1": "Mumbai, India",
+  "aws-ap-southeast-1": "Singapore",
+  "aws-ap-southeast-2": "Sydney, Australia",
+  "aws-sa-east-1": "Sao Paulo, Brazil",
+  "azure-eastus2": "Virginia, USA",
+  "azure-westus3": "Arizona, USA",
+  "azure-gwc": "Frankfurt, Germany",
+};
+
+/**
+ * Where the database really is, from the region in its host name
+ * (ep-xxx.ap-southeast-1.aws.neon.tech). Only the region is reported, never the address.
+ */
+export function databaseRegion(host) {
+  const m = String(host ?? "").toLowerCase().match(/\.([a-z0-9-]+)\.(aws|azure)\.neon\.tech$/);
+  if (!m) return null;
+  const id = `${m[2]}-${m[1]}`;
+  return { id, place: NEON_PLACES[id] ?? "" };
+}
+
 async function verifyToken() {
   try {
     await cf("GET", `/accounts/${account}/tokens/verify`);
@@ -98,13 +125,15 @@ async function verifyToken() {
 
 async function ensureBucket() {
   try {
-    await cf("GET", `/accounts/${account}/r2/buckets/${bucket}`);
-    log(`R2 bucket ${bucket} exists`);
+    const b = await cf("GET", `/accounts/${account}/r2/buckets/${bucket}`);
+    log(`R2 bucket ${bucket} exists (location ${b?.location ?? "not reported"}${b?.jurisdiction && b.jurisdiction !== "default" ? `, jurisdiction ${b.jurisdiction}` : ""})`);
+    return b?.location ?? null;
   } catch (e) {
     if (e.status !== 404) throw e;
     const locationHint = site?.bucketLocation ?? "apac";
     await cf("POST", `/accounts/${account}/r2/buckets`, { name: bucket, locationHint });
     log(`Created R2 bucket ${bucket} (${locationHint})`);
+    return locationHint;
   }
 }
 
@@ -138,7 +167,7 @@ async function workersDevUrl() {
 /** The bare address in "Name <address>". */
 export const fromAddress = (from) => (from?.match(/<([^>]+)>/)?.[1] ?? from ?? "").trim();
 
-export function workerConfig({ hyperdriveId, appUrl, emailFrom, customDomain, emailService = env.EMAIL_SERVICE }) {
+export function workerConfig({ hyperdriveId, appUrl, emailFrom, customDomain, emailService = env.EMAIL_SERVICE, dbRegion = null, filesLocation = null }) {
   const sender = fromAddress(emailFrom);
   const cfEmail = String(emailService ?? "").trim().toLowerCase() === "cloudflare";
   if (cfEmail && !sender) fail("EMAIL_SERVICE=cloudflare needs EMAIL_FROM, an address on a domain onboarded in Cloudflare Email Service");
@@ -160,6 +189,9 @@ export function workerConfig({ hyperdriveId, appUrl, emailFrom, customDomain, em
       INSTANCE_KEY: site?.key ?? target,
       INSTANCE_NAME: site?.name ?? `Saralix (${target})`,
       INSTANCE_REGION: site?.region ?? "",
+      // where the data really is, checked at deploy time
+      DATABASE_REGION: dbRegion ? `${dbRegion.id}${dbRegion.place ? ` (${dbRegion.place})` : ""}` : "",
+      FILES_LOCATION: filesLocation ?? "",
     },
     hyperdrive: [{ binding: "HYPERDRIVE", id: hyperdriveId }],
     r2_buckets: [{ binding: "FILES", bucket_name: bucket }],
@@ -177,21 +209,27 @@ async function main() {
     fail(e.message);
   }
   for (const w of db.warnings) console.warn(`! ${w}`);
+  const dbRegion = databaseRegion(db.host);
+  log(dbRegion ? `Database: Neon, region ${dbRegion.id}${dbRegion.place ? ` (${dbRegion.place})` : ""}` : "Database: not a Neon host, so its region isn't shown here. Check it with the provider.");
+  // a site can pin where its data must be; the deploy stops if the database is anywhere else
+  if (site?.databaseRegion && dbRegion?.id !== site.databaseRegion) fail(`This site's data must be in ${site.databaseRegion}, but the database is in ${dbRegion?.id ?? "an unknown region"}. Nothing was deployed.`);
+  if (!site?.databaseRegion && dbRegion) console.warn(`! deploy/instances.json doesn't pin a databaseRegion for this site. Add "databaseRegion": "${dbRegion.id}" once you've confirmed it's where the data should be.`);
   if (!dry) {
     if (!token || !account) fail("CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are required");
     await verifyToken().catch((e) => fail(`The Cloudflare API token didn't verify: ${e.message}`));
   }
   const customDomain = (env.CUSTOM_DOMAIN || site?.domain || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "") || null;
   let hyperdriveId = "dry-run-hyperdrive-id";
+  let filesLocation = null;
   let devUrl = `https://${worker}.example.workers.dev`;
   if (!dry) {
-    await ensureBucket();
+    filesLocation = await ensureBucket();
     hyperdriveId = await ensureHyperdrive(db);
     devUrl = (await workersDevUrl()) ?? devUrl;
   }
   const appUrl = (env.APP_URL || (customDomain ? `https://${customDomain}` : devUrl)).replace(/\/$/, "");
   if (!appUrl.startsWith("https://")) fail(`APP_URL must use https (got ${appUrl})`);
-  const config = workerConfig({ hyperdriveId, appUrl, emailFrom: env.EMAIL_FROM, customDomain });
+  const config = workerConfig({ hyperdriveId, appUrl, emailFrom: env.EMAIL_FROM, customDomain, dbRegion, filesLocation });
   const out = join(root, "apps/api/wrangler.deploy.json");
   writeFileSync(out, JSON.stringify(config, null, 2) + "\n");
   log(`Wrote ${out}`);
