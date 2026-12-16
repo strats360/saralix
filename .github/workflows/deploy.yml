@@ -47,7 +47,7 @@ concurrency:
 jobs:
   test:
     if: ${{ !inputs.skip_tests }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, contabo]
     services:
       postgres:
         image: postgres:16
@@ -77,7 +77,7 @@ jobs:
     needs: test
     # runs after the tests, or straight away when the Rollout workflow already ran them
     if: ${{ always() && (needs.test.result == 'success' || (needs.test.result == 'skipped' && inputs.skip_tests)) }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, contabo]
     environment: ${{ inputs.environment }}
     env:
       DEPLOY_ENV: ${{ inputs.environment }}
