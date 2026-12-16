@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   demo:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, contabo]
     environment: ${{ inputs.environment }}
     env:
       DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
