@@ -4,6 +4,10 @@ import { Client, lastEmailTo, login } from "./helpers";
 
 let krupa: Client, kunal: Client, nisha: Client, priya: Client;
 const month = todayLocal().slice(0, 7);
+const previousMonth = (m: string) => {
+  const [y, mo] = m.split("-").map(Number) as [number, number];
+  return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`;
+};
 let runId = "";
 let priyaId = "";
 
@@ -67,10 +71,19 @@ describe("payroll run lifecycle", () => {
     const prev = runs.find((x: any) => x.month < month && x.status === "paid");
     const prevItem = (await krupa.get(`/admin/payroll/runs/${prev.id}/items?q=STL-0042`)).body[0];
     expect(p.tds).toBeGreaterThan(0);
-    // Seeded loss of pay days differ month to month, so gross differs a little. With TDS spread
-    // over the year, a change in gross moves TDS by at most the top slab rate with cess (31.2%).
-    const grossGap = Math.abs(Number(p.gross) - Number(prevItem.gross));
-    expect(Math.abs(p.tds - prevItem.tds)).toBeLessThanOrEqual(grossGap * 0.312 + 50);
+    // TDS spreads what is left of the projected annual tax over the months left in the year:
+    //   tds(m) = (annualTax(m) - tdsSoFar) / monthsLeft(m).
+    // Last month's own TDS is part of tdsSoFar this month, so the two months are linked by
+    //   tds(m) = tds(m-1) + (annualTax(m) - annualTax(m-1)) / monthsLeft(m).
+    // Comparing gross with last month doesn't bound this: the seeded loss-of-pay days change the
+    // projection by how far this month falls short of a full month, which depends on the day the
+    // seed runs. The relation above holds on any date, and fails if TDS stops being YTD-aware.
+    // In April, the first month of the financial year, nothing has been deducted yet, so the
+    // year's tax is simply spread over 12 months.
+    expect(prev.month).toBe(previousMonth(month));
+    const expected =
+      p.tax.monthsLeft === 12 ? p.tax.total / 12 : prevItem.tds + (p.tax.total - prevItem.tax.total) / p.tax.monthsLeft;
+    expect(Math.abs(p.tds - expected)).toBeLessThanOrEqual(1);
   });
   it("pays approved claims with salary, outside gross and TDS", async () => {
     const k = (await krupa.get(`/admin/payroll/runs/${runId}/items?q=STL-0091`)).body[0];

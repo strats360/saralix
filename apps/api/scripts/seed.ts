@@ -697,7 +697,10 @@ async function seedReimbursements(tid: string) {
   const prevMonth = tm === 1 ? `${ty - 1}-12` : `${ty}-${String(tm - 1).padStart(2, "0")}`;
   const thisMonth = today.slice(0, 7);
   const day = (m: string, d: number) => {
-    const s = `${m}-${String(d).padStart(2, "0")}`;
+    // Clamp to the month's last day, so "the 30th of last month" is still a real date in February.
+    const [y, mo] = m.split("-").map(Number) as [number, number];
+    const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+    const s = `${m}-${String(Math.min(d, last)).padStart(2, "0")}`;
     return s > today ? today : s;
   };
   const at = (d: string) => new Date(`${d}T11:00:00+05:30`);

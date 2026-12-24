@@ -18,9 +18,16 @@ async function mcp(token: string | null, body: unknown, headers: Record<string, 
 const call = (token: string, name: string, args: unknown = {}) => mcp(token, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }).then((r) => r.json.result);
 const toolNames = async (token: string) => ((await mcp(token, { jsonrpc: "2.0", id: 1, method: "tools/list" })).json.result.tools as { name: string }[]).map((t) => t.name).sort();
 /** A weekday about ten days ahead, in the current or next month. */
+// A weekday about ten days ahead, kept inside this calendar year: leave balances are seeded for the
+// current year only, so a date in January has no balance and the request is refused.
 const workday = (() => {
-  const d = new Date(Date.parse(`${todayLocal()}T00:00:00Z`) + 10 * 86_400_000);
+  const today = todayLocal();
+  const d = new Date(Date.parse(`${today}T00:00:00Z`) + 10 * 86_400_000);
   while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);
+  if (d.toISOString().slice(0, 4) !== today.slice(0, 4)) {
+    d.setTime(Date.parse(`${today.slice(0, 4)}-12-31T00:00:00Z`));
+    while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() - 1);
+  }
   return d.toISOString().slice(0, 10);
 })();
 const setPolicy = (p: { enabled: boolean; allowWrite: boolean; allowPay: boolean }) => kunal.req("PUT", "/admin/ai-tools/policy", p);
@@ -119,6 +126,7 @@ describe("MCP server: what a token can see and do", () => {
 
   it("applies and approves leave as the people themselves, through the normal approval chain", async () => {
     const applied = await call(priyaWrite, "apply_leave", { leaveTypeId, from: workday, to: workday, reason: "MCP test" });
+    if (applied.isError) console.log("DBG", JSON.stringify(applied).slice(0,600), workday);
     expect(applied.isError).toBeFalsy();
     const id = applied.structuredContent.id;
     const waiting = (await call(hardikWrite, "leave_to_approve")).structuredContent.items;
